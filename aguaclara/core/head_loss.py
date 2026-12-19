@@ -72,11 +72,13 @@ def k_value_expansion(
     if fitting_type == "square":
         result = _k_value_square_expansion(ent_pipe_id, exit_pipe_id, re, f)
     elif fitting_type == "tapered":
-        result = _k_value_tapered_expansion(ent_pipe_id, exit_pipe_id, re, f)
+        result = _k_value_tapered_expansion(
+            ent_pipe_id, exit_pipe_id, re, f, fitting_angle
+        )
     elif fitting_type == "rounded":
-        result = _k_value_rounded_expansion(ent_pipe_id, exit_pipe_id, re)
+        result = _k_value_rounded_expansion(ent_pipe_id, exit_pipe_id, re, f)
     elif fitting_type == "ambiguous":
-        result = ValueError(
+        raise ValueError(
             "The fitting is ambiguously both tapered and rounded. "
             "Please set only either fitting_angle or rounded."
         )
@@ -185,8 +187,9 @@ def k_value_orifice(pipe_id, orifice_id, orifice_l, q, nu=con.WATER_NU):
     elif orifice_type == "thick":
         result = _k_value_thick_orifice(pipe_id, orifice_id, orifice_l, re)
     elif orifice_type == "oversize":
-        result = k_value_reduction(pipe_id, orifice_id, q) + k_value_expansion(
-            orifice_id, pipe_id, q
+        result = k_value_reduction(pipe_id, orifice_id, q, nu=nu) + (
+            k_value_expansion(orifice_id, pipe_id, q, nu=nu)
+            * (pipe_id / orifice_id) ** 4
         )
     return result.to(u.dimensionless)
 
@@ -226,15 +229,19 @@ def _k_value_tapered_reduction(ent_pipe_id, exit_pipe_id, fitting_angle, re, f):
         ent_pipe_id, exit_pipe_id, re, f
     )
 
-    if 45 < fitting_angle <= 180:
-        return k_value_square_reduction * np.sqrt(np.sin(fitting_angle / 2))
-    elif 0 < fitting_angle <= 45:
-        return k_value_square_reduction * 1.6 * np.sin(fitting_angle / 2)
+    angle_deg = (
+        fitting_angle.to(u.deg).magnitude
+        if isinstance(fitting_angle, u.Quantity)
+        else fitting_angle
+    )
+    if 45 < angle_deg <= 180:
+        return k_value_square_reduction * np.sqrt(np.sin(np.radians(angle_deg / 2)))
+    elif 0 < angle_deg <= 45:
+        return k_value_square_reduction * 1.6 * np.sin(np.radians(angle_deg / 2))
     else:
         raise ValueError(
-            "k_value_tapered_reduction: The reducer angle ("
-            + fitting_angle
-            + ") cannot be outside of [0,180]."
+            f"k_value_tapered_reduction: The reducer angle ({fitting_angle}) "
+            "cannot be outside of (0,180]."
         )
 
 
@@ -263,12 +270,15 @@ def _k_value_tapered_expansion(
 ) -> float:
     # Calculate minor loss coefficient for a tapered expansion
     k_square = _k_value_square_expansion(id_entrance, id_exit, re, f)
-    if 45 < theta <= 180:
+    angle_deg = (
+        theta.to(u.deg).magnitude if isinstance(theta, u.Quantity) else theta
+    )
+    if 45 < angle_deg <= 180:
         k = k_square
-    elif 0 < theta <= 45:
-        k = k_square * 2.6 * np.sin(theta / 2)
+    elif 0 < angle_deg <= 45:
+        k = k_square * 2.6 * np.sin(np.radians(angle_deg / 2))
     else:
-        raise ValueError("The reducer angle cannot be outside the [0,180] range")
+        raise ValueError("The expansion angle cannot be outside the (0,180] range")
     return k
 
 
@@ -287,13 +297,13 @@ def _k_value_thin_sharp_orifice(id_pipe: float, id_orifice: float, re: float) ->
     # Calculate minor loss coefficient for a thin, sharp orifice
     if re < 2500:
         k = (
-            ((2.72 + (id_orifice / id_pipe) ** 2) * ((120 / re) - 1))
+            (2.72 + (id_orifice / id_pipe) ** 2 * ((120 / re) - 1))
             * (1 - (id_orifice / id_pipe) ** 2)
             * ((id_pipe / id_orifice) ** 4 - 1)
         )
     else:
         k = (
-            ((2.72 + (id_orifice / id_pipe) ** 2) * (4000 / re))
+            (2.72 + (id_orifice / id_pipe) ** 2 * (4000 / re))
             * (1 - (id_orifice / id_pipe) ** 2)
             * ((id_pipe / id_orifice) ** 4 - 1)
         )
@@ -320,11 +330,16 @@ def _get_fitting_type(fitting_angle, rounded):
         rounded: Rounded fitting. Usually is False for square fittings.
     """
 
-    if fitting_angle != 180 and rounded:
+    angle_deg = (
+        fitting_angle.to(u.deg).magnitude
+        if isinstance(fitting_angle, u.Quantity)
+        else fitting_angle
+    )
+    if angle_deg != 180 and rounded:
         return "ambiguous"
     elif rounded:
         return "rounded"
-    elif fitting_angle != 180:
+    elif angle_deg != 180:
         return "tapered"
     else:
         return "square"

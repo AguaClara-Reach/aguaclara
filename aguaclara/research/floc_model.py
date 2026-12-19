@@ -285,7 +285,8 @@ def sep_dist_clay(ConcClay, material):
 def num_nanoclusters(ConcAluminum, coag):
     """Return the number of Aluminum nanoclusters."""
     return (
-        ConcAluminum / (dens_alum_nanocluster(coag) * np.pi * coag.Diameter**3)
+        ConcAluminum
+        / (dens_alum_nanocluster(coag) * (np.pi * coag.Diameter**3) / 6)
     ).to(1 / u.m**3)
 
 
@@ -959,10 +960,10 @@ def g_coil(FlowPlant, IDTube, RadiusCoil, Temp):
 
     Karen's thesis likely has this equation and the reference.
     """
+    de = dean_number(FlowPlant, IDTube, RadiusCoil, Temp)
+    log_de = np.maximum(0, np.log10(de.to(u.dimensionless).magnitude))
     return (
-        g_straight(FlowPlant, IDTube)
-        * (1 + 0.033 * np.log10(dean_number(FlowPlant, IDTube, RadiusCoil, Temp)) ** 4)
-        ** (1 / 2)
+        g_straight(FlowPlant, IDTube) * (1 + 0.033 * log_de**4) ** (1 / 2)
     ).to(1 / u.s)
 
 

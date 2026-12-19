@@ -152,7 +152,7 @@ class SedimentationTank(Component):
     @property
     def diffuser_hl(self):
         """The headloss of the diffuser."""
-        return self.inlet_man_hl / self.diffuser_n
+        return self.inlet_man_hl
 
     @property
     def diffuser_vel(self):
@@ -276,7 +276,7 @@ class SedimentationTank(Component):
     def outlet_orifice_hl(self):
         """The headloss for the orifices of the outlet"""
         outlet_orifice_hl = pc.head_orifice(
-            self.outlet_man_nd,
+            self.outlet_man_orifice_d,
             con.VC_ORIFICE_RATIO,
             self.q_tank / self.outlet_man_orifice_n,
         )

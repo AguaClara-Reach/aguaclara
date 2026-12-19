@@ -46,7 +46,9 @@ class Pipe:
     @property
     def od(self):
         """The outer diameter of the pipe."""
-        index = (np.abs(np.array(pipedb["NDinch"]) - self.nd.magnitude)).argmin()
+        index = (
+            np.abs(np.array(pipedb["NDinch"]) - self.nd.to(u.inch).magnitude)
+        ).argmin()
         return pipedb.iloc[index, 1] * u.inch
 
     @property
@@ -63,7 +65,9 @@ class Pipe:
         `id_sch40` is deprecated; use `id_sch` instead.
         """
         warnings.warn("id_sch40 is deprecated; use id_sch instead.", UserWarning)
-        myindex = (np.abs(np.array(pipedb["NDinch"]) - self.nd.magnitude)).argmin()
+        myindex = (
+            np.abs(np.array(pipedb["NDinch"]) - self.nd.to(u.inch).magnitude)
+        ).argmin()
         return (pipedb.iloc[myindex, 1] - 2 * (pipedb.iloc[myindex, 5])) * u.inch
 
     def id_sch(self, schedule):
@@ -77,10 +81,12 @@ class Pipe:
         :return: The inner diameter of the pipe
         :rtype: u.inch
         """
-        myindex = (np.abs(np.array(pipedb["NDinch"]) - self.nd.magnitude)).argmin()
+        myindex = (
+            np.abs(np.array(pipedb["NDinch"]) - self.nd.to(u.inch).magnitude)
+        ).argmin()
         thickness = pipedb.iloc[myindex][schedule.value]
         if thickness == 0:
-            return schedule ^ " does not exist for this ND"
+            raise ValueError(f"{schedule.name} does not exist for ND {self.nd}")
         return (pipedb.iloc[myindex, 1] - 2 * (thickness)) * u.inch
 
     def sch(self, NDarr=None, SCHarr=None):
@@ -251,10 +257,10 @@ def ID_sch(ND, schedule):
     :return: inner diameter of pipe
     :rtype: u.inch
     """
-    myindex = (np.abs(np.array(pipedb["NDinch"]) - ND.magnitude)).argmin()
+    myindex = (np.abs(np.array(pipedb["NDinch"]) - ND.to(u.inch).magnitude)).argmin()
     thickness = pipedb.iloc[myindex][schedule.value]
     if thickness == 0:
-        return schedule ^ "does not exist for this ND"
+        raise ValueError(f"{schedule.name} does not exist for ND {ND}")
     return (pipedb.iloc[myindex, 1] - 2 * (thickness)) * u.inch
 
 
@@ -353,7 +359,7 @@ def SCH_all_available(
                 sdr = od / t
                 id = od - 2 * t
 
-                if id >= minID.magnitude and sdr <= maxSDR:
+                if id >= minID.to(u.inch).magnitude and sdr <= maxSDR:
                     allschs.append((row["NDinch"] * u.inch, sch.name))
     return allschs
 

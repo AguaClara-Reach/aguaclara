@@ -178,9 +178,16 @@ class LFOM(Component):
     def error_per_row(self):
         """The error of the design based off the predicted flow rate and
         the actual flow rate."""
+        orifice_n = self.orifice_n_per_row
+        h_top = self.row_b - 0.5 * self.orifice_d
+        flow_top_row = pc.flow_orifice_vert(
+            self.orifice_d, h_top, con.VC_ORIFICE_RATIO
+        )
         q_error = np.zeros(self.row_n)
         for i in range(self.row_n):
-            actual_flow = self.q_submerged(i, self.orifice_n_per_row)
+            actual_flow = (
+                self.q_submerged(i, orifice_n) + orifice_n[i] * flow_top_row
+            )
             q_error[i] = (
                 ((actual_flow - self.q_per_row[i]) / self.q_per_row[i]).to(
                     u.dimensionless

@@ -28,8 +28,6 @@ class CDC(Component):
     def __init__(self, **kwargs):
         self.hl = 20 * u.cm
         self.coag_type = "pacl"
-        if self.coag_type.lower() not in ["pacl", "alum"]:
-            raise ValueError("coag_type must be either PACl or Alum.")
 
         self.coag_dose_conc_max = 100 * u.mg / u.L
         self.coag_stock_conc = 150 * u.g / u.L
@@ -58,6 +56,9 @@ class CDC(Component):
         self.tube_k = 2
 
         super().__init__(**kwargs)
+
+        if self.coag_type.lower() not in ["pacl", "alum"]:
+            raise ValueError("coag_type must be either PACl or Alum.")
 
     def alum_nu(self, coag_conc):
         """
@@ -102,6 +103,8 @@ class CDC(Component):
             coag_nu = self.alum_nu(coag_conc)
         elif coag_type.lower() == "pacl":
             coag_nu = self.pacl_nu(coag_conc)
+        else:
+            raise ValueError("coag_type must be either PACl or Alum.")
         return coag_nu
 
     @property

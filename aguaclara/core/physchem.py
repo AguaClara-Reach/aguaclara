@@ -146,13 +146,18 @@ def viscosity_dynamic_water(Temperature):
     :return: dynamic viscosity of water
     :rtype: u.kg/(u.m*u.s)
     """
-    ut.check_range([Temperature.magnitude, ">=0", "Temperature in Kelvin"])
+    temp_k = Temperature.to(u.degK)
+    if not 273.15 <= temp_k.magnitude <= 373.15:
+        raise ValueError(
+            f"Temperature ({temp_k}) is outside the liquid water range "
+            "[273.15 K, 373.15 K]."
+        )
     return (
         2.414
         * (10**-5)
         * u.kg
         / (u.m * u.s)
-        * 10 ** (247.8 * u.degK / (Temperature - 140 * u.degK))
+        * 10 ** (247.8 * u.degK / (temp_k - 140 * u.degK))
     )
 
 
@@ -176,12 +181,16 @@ def density_water(Temperature=None, *, temp=None):
         warnings.warn("temp is deprecated; use Temperature instead.", UserWarning)
         Temperature = temp
 
-    ut.check_range([Temperature.magnitude, ">=0", "Temperature in Kelvin"])
+    temp_k = Temperature.to(u.degK)
+    if not 273.15 <= temp_k.magnitude <= 373.15:
+        raise ValueError(
+            f"Temperature ({temp_k}) is outside the liquid water range "
+            "[273.15 K, 373.15 K]."
+        )
     rhointerpolated = interpolate.CubicSpline(
         WATER_DENSITY_TABLE[0], WATER_DENSITY_TABLE[1]
     )
-    Temperature = Temperature.to(u.degK).magnitude
-    return rhointerpolated(Temperature).item() * u.kg / u.m**3
+    return rhointerpolated(temp_k.magnitude).item() * u.kg / u.m**3
 
 
 @ut.list_handler()
@@ -208,8 +217,13 @@ def viscosity_kinematic_water(Temperature):
     :return: kinematic viscosity of water
     :rtype: u.m**2/u.s
     """
-    ut.check_range([Temperature.magnitude, ">=0", "Temperature in Kelvin"])
-    return viscosity_dynamic_water(Temperature) / density_water(Temperature)
+    temp_k = Temperature.to(u.degK)
+    if not 273.15 <= temp_k.magnitude <= 373.15:
+        raise ValueError(
+            f"Temperature ({temp_k}) is outside the liquid water range "
+            "[273.15 K, 373.15 K]."
+        )
+    return viscosity_dynamic_water(temp_k) / density_water(temp_k)
 
 
 ##################
@@ -2071,7 +2085,9 @@ def manifold_id(q, h, l, q_ratio, nu, eps, k, n):  # noqa: E741
             * (
                 (
                     1
+                    + k
                     + fric_pipe(q, id_old, nu, eps)
+                    * (l / id_old)
                     * (1 / 3 + 1 / (2 * n) + 1 / (6 * n**2))
                 )
                 / (1 - q_ratio**2)
@@ -2137,9 +2153,11 @@ def horiz_chan_h(q, w, hl, l, nu, eps, manifold):  # noqa: E741
 
 @ut.list_handler()
 def pipe_flow_nd(q, sdr, hl, l, nu, eps, k):  # noqa: E741
-    i = 0
     id_sdr_all_available = pipe.ID_SDR_all_available(sdr)
-    while q > flow_pipe(id_sdr_all_available[i], hl, l, nu, eps, k):
-        i_d = id_sdr_all_available[i]
-        i += 1
-    return pipe.ND_SDR_available(i_d, sdr)
+    for i_d in id_sdr_all_available:
+        if q <= flow_pipe(i_d, hl, l, nu, eps, k):
+            return pipe.ND_SDR_available(i_d, sdr)
+    raise ValueError(
+        "No available pipe diameter can carry the requested flow rate "
+        "within the specified head loss."
+    )
