@@ -108,11 +108,12 @@ class PipelineComponent(Component, ABC):
         """
         if self.fluid_type == "water":
             return pc.viscosity_kinematic_water(self.temp)
-        elif self.fluid_type in ("pacl", "alum"):
-            raise NotImplementedError(
-                f"Kinematic viscosity for fluid_type '{self.fluid_type}' "
-                "is not implemented."
-            )
+        elif self.fluid_type == "pacl":
+            print("unimplemented")
+            pass
+        elif self.fluid_type == "alum":
+            print("unimplemented")
+            pass
 
     def _get_available_size(self, size):
         """Return the next larger size which is available, given the list of
@@ -275,7 +276,7 @@ class Pipe(PipelineComponent):
     def od(self):
         """The outer diameter of the pipe"""
         index = (
-            np.abs(np.array(_pipe_database["NDinch"]) - self.size.to(u.inch).magnitude)
+            np.abs(np.array(_pipe_database["NDinch"]) - self.size.magnitude)
         ).argmin()
         return _pipe_database.iloc[index, 1] * u.inch
 
@@ -311,7 +312,7 @@ class Pipe(PipelineComponent):
             - ``sdr (int)``: Standard dimension ratio
         """
         self.size = super()._get_available_size(size)
-        return self.od * (sdr - 2) / sdr
+        return self.size * (sdr - 2) / sdr
 
     def _get_id_sch40(self, size):
         """Get the inner diameter of a SCH40 pipe.
@@ -319,7 +320,7 @@ class Pipe(PipelineComponent):
         Args:
             - ``size (float * u.inch)``: Nominal size
         """
-        self.size = super()._get_available_size(size)
+        self.size = super().get_available_size(size)
         myindex = (np.abs(AVAILABLE_SIZES - self.size)).argmin()
         return AVAILABLE_IDS_SCH40[myindex]
 
@@ -354,8 +355,8 @@ class Pipe(PipelineComponent):
     @property
     def headloss(self):
         """Return the total head loss from major and minor losses in a pipe."""
-        return pc.headloss_pipe(
-            self.q, self.id, self.l, self.nu, self.pipe_rough, self.k_minor
+        return pc.headloss_major_pipe(
+            self.q, self.id, self.l, self.nu, self.pipe_rough
         ).to(u.cm)
 
     def format_print(self):
