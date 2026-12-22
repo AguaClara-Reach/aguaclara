@@ -12,13 +12,12 @@ class Filter(Component):
 
     @property
     def n_tanks(self):
-        tank = math.ceil(self.q / 40)
-        return (tank.magnitude) * 2
+        tank = math.ceil((self.q / (40 * u.L / u.s)).to(u.dimensionless).magnitude)
+        return tank * 2
 
     @property
     def flow_rate_per_tank(self):
-        n_tanks = self.n_tanks()
-        return self.q / n_tanks
+        return self.q / self.n_tanks
 
     # def filt_vel():
 

@@ -504,9 +504,10 @@ def Solver_AD_Pe(t_data, C_data, theta_guess, C_bar_guess):
             as C_bar_guess
         * **Pe** (*float*) - Peclet number that best fits the data
     """
-    # remove time=0 data to eliminate divide by zero error
-    t_data = t_data[1:-1]
-    C_data = C_data[1:-1]
+    # remove time<=0 data to eliminate divide by zero error
+    mask = np.asarray(t_data.magnitude) > 0
+    t_data = t_data[mask]
+    C_data = C_data[mask]
     C_unitless = C_data.magnitude
     C_units = str(C_bar_guess.units)
     t_seconds = (t_data.to(u.s)).magnitude
